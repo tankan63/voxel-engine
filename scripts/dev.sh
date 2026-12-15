@@ -9,4 +9,4 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE="${BUILD_TYPE:-Debug}"
 exec watchexec --restart --clear \
     --watch src --watch include --watch CMakeLists.txt \
     --exts cpp,c,h,hpp,glsl,vert,frag,txt \
-    -- 'cmake --build build && exec ./build/voxel'
+    -- 'cmake --build build --target voxel && exec ./build/voxel'
