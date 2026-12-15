@@ -9,6 +9,14 @@
 - Stuck? Open the hints first, then ask for help.
 - Side quests are optional. Nothing later depends on them.
 
+**Working test-first**
+1. Open the quest's test file in `tests/`. The comment at the top lists the classes and functions to write.
+2. Create the header it names in `src/`. That unlocks the test, which fails at first. That's the point.
+3. Run `./scripts/test.sh --watch 5` (for Quest 5) and write code until it passes.
+4. Tidy up while the tests keep you safe, then look at it on screen.
+
+`./scripts/test.sh` runs every unlocked test. Found a bug the tests missed? Write a test that fails because of it, *then* fix it. If you want a different design from the one in a test's comment, change the test: it's your engine.
+
 **The route:** blocky voxels first, because they are simple and teach chunks, meshing and culling. Then smooth terrain in Act III, which reuses nearly everything. Then the look.
 
 | Act | Quests | You end up with |
@@ -30,7 +38,9 @@
 ### Quest 1: First triangle
 *Relearn: the graphics pipeline, VAOs, VBOs, shaders.*
 
-- [ ] Request a 24-bit depth buffer before creating the window (SDL's default is only 16)
+**Tests:** `tests/quest01_shader.cpp`
+
+- [x] Request a 24-bit depth buffer before creating the window (SDL's default is only 16)
 - [ ] Handle window resizing, so the viewport follows the real drawable size
 - [ ] Put a vertex and a fragment shader in a `shaders/` folder and load them from disk
 - [ ] Write a small `Shader` class: compile, link, print errors, set uniforms
@@ -43,7 +53,7 @@
 
 - Core profile draws nothing unless a VAO is bound.
 - The window size and the drawable size differ on Retina screens. Look up `SDL_GL_GetDrawableSize` and `SDL_WINDOW_ALLOW_HIGHDPI`.
-- Every new `.cpp` file has to be added to `add_executable` in `CMakeLists.txt`.
+- New `.cpp` files in `src/` are built automatically. You don't need to touch `CMakeLists.txt`.
 - `dev.sh` runs from the repo root, so `shaders/foo.vert` works as a path. It doesn't watch `shaders/`, so that `R` can do that job.
 - OpenGL's debug callback needs 4.3, which macOS doesn't have. Write a `glCheckError()` helper around `glGetError` now.
 </details>
@@ -67,6 +77,8 @@
 
 ### Quest 3: Take flight
 *Relearn: view matrix, yaw and pitch, input handling.*
+
+**Tests:** `tests/quest03_camera.cpp`
 
 - [ ] Write a `Camera` class with position, yaw and pitch
 - [ ] Mouse look, using SDL's relative mouse mode
@@ -107,6 +119,8 @@
 ### Quest 5: The first chunk
 *New: voxel storage, face culling. This is the heart of the engine.*
 
+**Tests:** `tests/quest05_chunk.cpp`, `tests/quest05_mesher.cpp`
+
 - [ ] Write a `Chunk` class holding 32×32×32 voxels in one flat array
 - [ ] Keep it free of OpenGL calls, because it will run on other threads later
 - [ ] Write a mesher that turns a chunk into vertices and indices
@@ -126,6 +140,8 @@
 ### Quest 6: Many chunks
 *New: coordinate spaces, neighbours, frustum culling.*
 
+**Tests:** `tests/quest06_coords.cpp`, `tests/quest06_world.cpp`, `tests/quest06_borders.cpp`, `tests/quest06_frustum.cpp`
+
 - [ ] Write a `World` that maps chunk coordinates to chunks
 - [ ] Write world ↔ chunk ↔ local coordinate helpers, and test them with negative numbers
 - [ ] Let the mesher look at neighbouring chunks, so borders have no hidden walls
@@ -141,6 +157,8 @@
 
 ### Quest 7: Shape the land
 *New: noise, octaves.*
+
+**Tests:** `tests/quest07_terrain.cpp`
 
 - [ ] Add a noise library (FastNoiseLite is a single header)
 - [ ] Generate a height for each column from several octaves of noise
