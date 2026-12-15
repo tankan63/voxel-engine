@@ -4,7 +4,7 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
-int main(int argc, char* argv[])
+int main(int, char*[])
 {
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
     {
