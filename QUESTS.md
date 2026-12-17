@@ -2,8 +2,10 @@
 
 **Main quest:** a lightweight engine for building large, moody, explorable landscapes, in the spirit of the maps in *Death Stranding 2*: long sightlines, mountains, rivers, fog and weather.
 
+**The vision: an atlas of block-built places.** Import real elevation data and render it as blocky terrain inspired by *Death Stranding 2*. Start with chosen places on every continent, then fictional ones like the Shire, then maybe other planets. The plan is in [Act VI](#act-vi-the-atlas).
+
 **How to use this**
-- Go in order. Each quest ends with something you can see on screen.
+- Go in order within each act (see **The route** below for the order of acts). Each quest ends with something you can see on screen.
 - Tick the boxes as you go, and commit at the end of every quest.
 - *Done when* is the test. If it passes, move on, even if the code is ugly.
 - Stuck? Open the hints first, then ask for help.
@@ -17,7 +19,7 @@
 
 `./scripts/test.sh` runs every unlocked test. Found a bug the tests missed? Write a test that fails because of it, *then* fix it. If you want a different design from the one in a test's comment, change the test: it's your engine.
 
-**The route:** blocky voxels first, because they are simple and teach chunks, meshing and culling. Then smooth terrain in Act III, which reuses nearly everything. Then the look.
+**The route:** Acts I and II are the basics, and everything needs them. **Then go straight to Act VI**, which only depends on those two. Acts III to V are upgrades to pick from whenever the atlas needs them. Smooth terrain (Quest 10) is now optional, since the atlas is blocky.
 
 | Act | Quests | You end up with |
 |---|---|---|
@@ -26,6 +28,7 @@
 | III. Real terrain | 10–13 | Smooth mountains out to the horizon |
 | IV. Atmosphere | 14–17 | The mood |
 | V. World builder | 18–19 | A tool for making maps |
+| **VI. The atlas** | 20–27 | Real and fictional places, built from blocks |
 
 ---
 
@@ -133,7 +136,7 @@
 <details><summary>Hints</summary>
 
 - Index with something like `x + z*32 + y*32*32`, in one helper function.
-- Keep the mesher a plain function: chunk in, vertex list out. You will swap it in Quest 10.
+- Keep the mesher a plain function: chunk in, vertex list out. That makes it easy to test and to swap.
 - For now, treat anything outside the chunk as air.
 </details>
 
@@ -170,6 +173,8 @@
 <details><summary>Hints</summary>
 
 - Sample noise with *world* coordinates, never local ones, or the chunks won't line up.
+- **Atlas prep:** let `World` ask *something* for heights and materials, without knowing it's noise. In Act VI a real map takes its place.
+- **Atlas prep:** don't assume one voxel is one metre, or that the ground is never below `y = 0`.
 - Each octave typically doubles the frequency and halves the amplitude.
 </details>
 
@@ -203,15 +208,15 @@
 **Done when:** you have numbers showing memory and frame time going down.
 
 **Side quests**
-- [ ] Greedy meshing: merge neighbouring faces. A great exercise, but Quest 10 replaces this mesher.
-- [ ] Ambient occlusion at block corners
+- [ ] Greedy meshing: merge neighbouring faces. **Recommended for the atlas**, which stays blocky.
+- [ ] Ambient occlusion at block corners. **Recommended for the atlas**: it makes blocks look solid.
 - [ ] Click to break and place blocks
 
 ---
 
 ## Act III: Real terrain
 
-### Quest 10: Break the cubes
+### Quest 10: Break the cubes (optional)
 *New: density fields, isosurfaces. This is where it stops looking like Minecraft.*
 
 - [ ] Store a density per voxel (how far inside or outside the ground it is) alongside its material
@@ -249,7 +254,7 @@
 ### Quest 12: Dress the ground
 *New: triplanar mapping, texture arrays.*
 
-- [ ] Triplanar texturing, since smooth voxels have no natural UVs
+- [ ] Triplanar texturing, since smooth voxels have no natural UVs (blocky ones can skip this)
 - [ ] A texture array with grass, rock, gravel, moss and snow
 - [ ] Blend materials by slope, height and noise
 - [ ] Normal maps for close-up detail
@@ -336,6 +341,190 @@ Most of the *Death Stranding* feel comes from here, not from extra geometry.
 - [ ] Photo mode: hide the UI, adjust field of view, save a screenshot
 
 **Done when:** you build a place, close the engine, come back tomorrow and walk through it.
+
+---
+
+## Act VI: The atlas
+
+**Start after:** Act II. Nothing here needs Acts III to V.
+
+**We build this one together.** It has more moving parts than the engine alone: outside data, map projections, a file format and an art style. Each quest opens with a short planning chat, and **Decide together** lists what to settle in it. As a starting split, Claude takes the Python importer and the tests, and you take the C++ engine side.
+
+### How it fits together
+
+```
+ raw map data          importer (Python)        baked map           engine (C++)
+ elevation      --->   crop, reproject,   --->  heights +     --->  chunks, mesher,
+ land cover            resample, clean up       materials +         camera, look
+                                                a small info file
+```
+
+The importer runs once per place, offline. The engine only reads the small baked file, so it stays lightweight and never needs to know about GeoTIFFs or projections. A fictional place or a planet is just another way to produce a baked map.
+
+### The idea that makes it work: scale
+
+Free global elevation data has one sample about every 30 metres.
+
+| One voxel is | A 60 km square is | Good for |
+|---|---|---|
+| 30 m | 2,000 × 2,000 columns | A whole landscape seen from above, like a tabletop model |
+| 1 m | 60,000 × 60,000 columns | Walking around, but the data has no detail between samples, so you'd have to invent it |
+
+**Recommendation:** start with 30 m voxels and the tabletop view. It suits the blocks, it matches the data, and a whole map is only about 8 MB of heights. Ground-level exploring can come later, as its own project.
+
+### Quest 20: Plan the expedition
+*Small, but do it first. Every later quest depends on these answers.*
+
+- [ ] Collect 3–5 reference screenshots of the exact look you want
+- [ ] Choose the voxel size and map size
+- [ ] Choose the first place
+- [ ] Write the decisions down here
+
+**Decide together:** tabletop or ground level? Realistic colours, or a stylised, hologram-like map? Which first place?
+
+**Suggested first place:** Mount Fuji. It's one unmistakable shape with a well-known height (3,776 m), so mistakes are obvious at a glance.
+
+**Done when:** you can describe the finished picture in two sentences.
+
+### Quest 21: The importer
+*New: GeoTIFF, map projections, file formats.*
+
+- [ ] A script that takes a place (centre, size, voxel size) and downloads the data it needs
+- [ ] Reproject from latitude and longitude to a flat grid in metres, then crop and resample
+- [ ] Handle missing samples and sea
+- [ ] Write a baked map: a small readable info file plus raw 16-bit heights
+- [ ] Also write a preview PNG, to check results without the engine
+- [ ] Keep raw downloads out of git
+
+**Decide together:** the baked map's exact layout. It's the contract between the two halves, so we write it down and test both sides against it.
+
+**Done when:** the preview looks like Fuji, and its highest point is close to 3,776 m.
+
+<details><summary>Hints</summary>
+
+- A degree of longitude shrinks towards the poles. Skip the reprojection and Fuji comes out stretched.
+- Image rows run north to south. Decide once which way north points in the engine, or the map will be mirrored.
+- Copernicus is a *surface* model, so it includes treetops and buildings. Fine at this scale, but cities look lumpy.
+- Ocean tiles don't exist in the Copernicus set, so a missing tile usually means sea.
+</details>
+
+### Quest 22: Touchdown
+*New: loading external data, vertical scale.*
+
+- [ ] Load a baked map and reject damaged files with a clear message
+- [ ] Use it for heights in place of noise, through the same interface
+- [ ] Stop cleanly at the edges of the map
+- [ ] Fill below the surface only as deep as anyone can see
+- [ ] A vertical exaggeration slider
+
+**Done when:** you fly around Fuji and recognise it, and noise worlds still work.
+
+<details><summary>Hints</summary>
+
+- At 30 m per voxel, gentle land turns into wide flat steps. Try 1.5× to 3× vertical exaggeration.
+- Exaggerate when building chunks, not in the file, so the slider doesn't need a re-import.
+- The whole map may fit in view at once. If it's slow, do greedy meshing first, then Quest 13.
+</details>
+
+### Quest 23: True colours
+*New: land cover data, palettes.*
+
+- [ ] Import land cover at the same grid as the heights
+- [ ] Map its 11 classes (trees, grassland, snow, water and so on) to voxel materials
+- [ ] Move materials out of the `enum` and into a palette that each place can change
+- [ ] Vary the colour slightly per block, so large areas don't look flat
+- [ ] Flat, distinct water for sea and lakes
+
+**Decide together:** natural colours, or one shared palette that ties every place together?
+
+**Done when:** forest, snowline and lakes are where they should be, checked against a real map.
+
+### Quest 24: The showpiece
+*New: presentation. This is where it gets its identity.*
+
+- [ ] An orbit camera: rotate, tilt and zoom around the map
+- [ ] Clean cut-away sides, with visible layers of earth and rock
+- [ ] Block edges and ambient occlusion that read well from a distance
+- [ ] Sun, soft shadows and a backdrop (borrow from Quests 14 and 15)
+- [ ] An animated build-up, with blocks rising into place
+- [ ] Optional: contour lines and a scanner sweep, as a nod to *Death Stranding*
+
+**Done when:** you'd happily use a screenshot as your wallpaper.
+
+### Quest 25: Seven continents
+*New: content pipeline, menus.*
+
+- [ ] Describe each place in a small file: name, centre, size, exaggeration, palette, best camera angle
+- [ ] One command to bake every place
+- [ ] A menu for picking a place, with a smooth transition
+- [ ] Show the data credits on screen
+
+| Continent | Suggestion | Why |
+|---|---|---|
+| Asia | Mount Fuji, Japan | The first place |
+| North America | Grand Canyon, USA | Cut *into* the land, with natural layers |
+| South America | Torres del Paine, Chile | Spires, glaciers and lakes |
+| Europe | Lauterbrunnen, Switzerland | A deep valley between huge walls |
+| Africa | Kilimanjaro, Tanzania | A lone giant on a plain |
+| Oceania | Flinders Ranges, Australia | Ridged desert, and a nod to the game's setting |
+| Antarctica | Ross Island | A volcano in the ice |
+
+**Done when:** adding an eighth place means writing one small file and no code.
+
+### Quest 26: There and back again
+*New: making terrain for places that don't exist.*
+
+- [ ] Bake the Shire from an existing fan-made Middle-earth elevation model
+- [ ] Smooth it and add detail, since the Shire is gentle and the source is coarse
+- [ ] Hand-place the landmarks: Hobbiton, the Hill, the Party Tree, the Water, Bywater
+- [ ] A way to build a place from a painted heightmap and material map, for worlds with no data
+
+**Decide together:** how faithful to be to the book's maps, and whether landmarks are sculpted in the engine (Quest 18) or painted in an image editor.
+
+**Done when:** someone who knows the books recognises it without a label.
+
+<details><summary>Hints</summary>
+
+- Nothing new should be needed in the engine. If it is, the baked map format is missing something.
+- The Shire is small next to the real places, so try a smaller voxel size.
+</details>
+
+### Quest 27: Other worlds (optional)
+- [ ] Olympus Mons or Valles Marineris on Mars
+- [ ] A lunar crater, such as Tycho or Copernicus
+- [ ] Per-world sky, light and palette, with no water or plants
+
+**Done when:** Mars sits in the menu next to Fuji, using the same importer.
+
+<details><summary>Hints</summary>
+
+- Global Mars and Moon data is coarser, at about 200 m and 118 m per sample. That still suits these features: Olympus Mons is roughly 600 km wide.
+- These files are huge (about 11 GB and 8 GB). See if the importer can read only the part it needs before downloading a whole file.
+- Mars has no sea level. Heights are measured from a reference surface, so many are negative.
+</details>
+
+### Data sources
+
+Checked December 2026. Check the licence again before sharing anything publicly.
+
+| Source | Use | Detail | Terms |
+|---|---|---|---|
+| [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/) | Earth elevation | ~30 m | Free, needs a credit notice. No account needed |
+| [ESA WorldCover 2021](https://worldcover2021.esa.int/download) | Earth land cover | 10 m | CC BY 4.0. No account needed |
+| [Middle-earth DEM, William & Mary](https://scholarworks.wm.edu/asoer/3) | The Shire | 50 m | CC BY-NC-SA 4.0: **non-commercial**, share alike |
+| [Mars MOLA/HRSC blend](https://astrogeology.usgs.gov/search/map/mars_mgs_mola_mex_hrsc_blended_dem_global_200m) | Mars elevation | 200 m | Check on the page |
+| [Moon LOLA](https://astrogeology.usgs.gov/search/map/moon_lro_lola_dem_118m) | Moon elevation | 118 m | Public domain |
+
+Middle-earth names and places also belong to their rights holders. A personal project is one thing, but look into it before publishing or selling anything with the Shire in it.
+
+### What could go wrong
+
+| Risk | Plan |
+|---|---|
+| The format keeps changing and breaks both halves | Agree on it in Quest 21, give it a version number, and test both sides |
+| Real terrain looks dull at this scale | Vertical exaggeration, palette and lighting. Try them on Fuji before adding places |
+| Whole maps are too slow to draw | Measure in Quest 22, then greedy meshing, then Quest 13 |
+| Too many places, none finished | Take Fuji all the way through Quest 24 before starting a second place |
 
 ---
 
