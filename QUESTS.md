@@ -1,8 +1,8 @@
 # Quest Log: Voxel Terrain Engine
 
-**Main quest:** a lightweight engine for building large, moody, explorable landscapes, in the spirit of the maps in *Death Stranding 2*: long sightlines, mountains, rivers, fog and weather.
+**Main quest:** a lightweight engine that renders natural landscapes as small blocks floating in the dark, like the map screen in *Death Stranding 2*. Terrain only: no buildings or roads.
 
-**The vision: an atlas of block-built places.** Import real elevation data and render it as blocky terrain inspired by *Death Stranding 2*. Start with chosen places on every continent, then fictional ones like the Shire, then maybe other planets. The plan is in [Act VI](#act-vi-the-atlas).
+**The vision: an atlas of block-built places.** Import real elevation data and render it in that style (see [the target look](#the-target-look)). Start with chosen places on every continent, then fictional ones like the Shire, then maybe other planets. The plan is in [Act VI](#act-vi-the-atlas).
 
 **How to use this**
 - Go in order within each act (see **The route** below for the order of acts). Each quest ends with something you can see on screen.
@@ -19,7 +19,7 @@
 
 `./scripts/test.sh` runs every unlocked test. Found a bug the tests missed? Write a test that fails because of it, *then* fix it. If you want a different design from the one in a test's comment, change the test: it's your engine.
 
-**The route:** Acts I and II are the basics, and everything needs them. **Then go straight to Act VI**, which only depends on those two. Acts III to V are upgrades to pick from whenever the atlas needs them. Smooth terrain (Quest 10) is now optional, since the atlas is blocky.
+**The route:** Acts I and II are the basics, and everything needs them. **Then go straight to Act VI**, which only depends on those two. Acts III to V are upgrades to pick from whenever the atlas needs them. The atlas doesn't need smooth terrain (Quest 10), a sky (Quest 14) or weather (Quest 17).
 
 | Act | Quests | You end up with |
 |---|---|---|
@@ -140,6 +140,9 @@
 - For now, treat anything outside the chunk as air.
 </details>
 
+**Side quest**
+- [ ] First taste of the target look: darken the edges of every block in the fragment shader, so each one reads as a separate cube. Black background, one warm light. Quest 24 has hints.
+
 ### Quest 6: Many chunks
 *New: coordinate spaces, neighbours, frustum culling.*
 
@@ -180,6 +183,8 @@
 
 ### Quest 8: Endless horizon
 *New: streaming, threads. The hardest quest in this act.*
+
+**Optional for the atlas:** its maps are a fixed size that fits in memory. You can skip this quest and come back if building a map takes too long.
 
 - [ ] Load chunks near the camera and unload distant ones
 - [ ] Get that working on one thread first, with a limit on chunks per frame
@@ -361,30 +366,55 @@ Most of the *Death Stranding* feel comes from here, not from extra geometry.
 
 The importer runs once per place, offline. The engine only reads the small baked file, so it stays lightweight and never needs to know about GeoTIFFs or projections. A fictional place or a planet is just another way to produce a baked map.
 
+### The target look
+
+References: [area](pics/ds2-area.jpg), [rocky](pics/ds2-rocky.png), [sandy](pics/ds2-sandy.png)
+
+| What the pictures show | How we get it |
+|---|---|
+| Small cubes with a thin dark gap around each one | Drawn in the fragment shader, not as extra geometry |
+| Slopes that read as rows of terraces | Comes free from rounding heights to whole blocks |
+| One warm, low light, with dark sides | Directional light, very low ambient, ambient occlusion |
+| Colours that are mottled, never flat: sand, rust, olive | Land cover + slope + noise + a small shift per block |
+| Lone dark blocks dotted about, as rocks and shrubs | Scattered one-block details |
+| Flat, almost black water with a soft pale shoreline | A water material, plus distance to the shore |
+| No sky. The land sits in a black void, with ragged edges | Black background, vignette, blocks thinning out at the border |
+| Seen from above at an angle, with zoom and rotate | A map camera |
+
+**Leaving out:** buildings, walls, roads, routes, icons and the game's menus.
+
+**Keeping it light**
+- The camera has a closest and a furthest zoom, so we only need to look good in that range.
+- The land is a surface with no caves, so we only build the blocks you can see.
+- Maps are a fixed size that fits in memory. No endless streaming needed.
+
 ### The idea that makes it work: scale
 
 Free global elevation data has one sample about every 30 metres.
 
-| One voxel is | A 60 km square is | Good for |
+| One voxel is | A 31 km square is | Good for |
 |---|---|---|
-| 30 m | 2,000 × 2,000 columns | A whole landscape seen from above, like a tabletop model |
-| 1 m | 60,000 × 60,000 columns | Walking around, but the data has no detail between samples, so you'd have to invent it |
+| 30 m | 1,024 × 1,024 columns | A whole landscape seen from above, like the references |
+| 1 m | 30,720 × 30,720 columns | Walking around, but the data has no detail between samples, so you'd have to invent it |
 
-**Recommendation:** start with 30 m voxels and the tabletop view. It suits the blocks, it matches the data, and a whole map is only about 8 MB of heights. Ground-level exploring can come later, as its own project.
+**The plan:** 30 m voxels, seen from above. It matches both the data and the references, and a 1,024 × 1,024 map is only about 2 MB of heights. The game's own blocks clearly cover less ground than that, so ours will show bigger landscapes with the same texture. Get 512 × 512 working first.
 
 ### Quest 20: Plan the expedition
-*Small, but do it first. Every later quest depends on these answers.*
+*Mostly settled already. Every later quest depends on these answers.*
 
-- [ ] Collect 3–5 reference screenshots of the exact look you want
-- [ ] Choose the voxel size and map size
+- [x] Collect reference screenshots (in `pics/`)
+- [x] Choose the view: the map screen, from above, with limited zoom
+- [x] Choose the contents: terrain and natural landscape only
+- [ ] Confirm the size: 30 m voxels, 1,024 × 1,024 columns
 - [ ] Choose the first place
-- [ ] Write the decisions down here
 
-**Decide together:** tabletop or ground level? Realistic colours, or a stylised, hologram-like map? Which first place?
+**Decide together:** the first place.
+- **Mount Fuji** is the easiest to check: one unmistakable shape with a well-known height (3,776 m).
+- **The Grand Canyon** is closest to the references: sand, rust, terraces and a river.
 
-**Suggested first place:** Mount Fuji. It's one unmistakable shape with a well-known height (3,776 m), so mistakes are obvious at a glance.
+The quests below say Fuji. Swap it if you choose differently.
 
-**Done when:** you can describe the finished picture in two sentences.
+**Done when:** every box above is ticked.
 
 ### Quest 21: The importer
 *New: GeoTIFF, map projections, file formats.*
@@ -392,6 +422,7 @@ Free global elevation data has one sample about every 30 metres.
 - [ ] A script that takes a place (centre, size, voxel size) and downloads the data it needs
 - [ ] Reproject from latitude and longitude to a flat grid in metres, then crop and resample
 - [ ] Handle missing samples and sea
+- [ ] Lightly smooth out spikes, since this data includes buildings and treetops
 - [ ] Write a baked map: a small readable info file plus raw 16-bit heights
 - [ ] Also write a preview PNG, to check results without the engine
 - [ ] Keep raw downloads out of git
@@ -404,52 +435,90 @@ Free global elevation data has one sample about every 30 metres.
 
 - A degree of longitude shrinks towards the poles. Skip the reprojection and Fuji comes out stretched.
 - Image rows run north to south. Decide once which way north points in the engine, or the map will be mirrored.
-- Copernicus is a *surface* model, so it includes treetops and buildings. Fine at this scale, but cities look lumpy.
+- Copernicus is a *surface* model, so it includes treetops and buildings. Choosing places away from cities avoids most of the problem.
 - Ocean tiles don't exist in the Copernicus set, so a missing tile usually means sea.
 </details>
 
 ### Quest 22: Touchdown
-*New: loading external data, vertical scale.*
+*New: loading external data, vertical scale, map controls.*
 
+**The map**
 - [ ] Load a baked map and reject damaged files with a clear message
 - [ ] Use it for heights in place of noise, through the same interface
 - [ ] Stop cleanly at the edges of the map
-- [ ] Fill below the surface only as deep as anyone can see
+- [ ] Only build the blocks that can be seen
 - [ ] A vertical exaggeration slider
 
-**Done when:** you fly around Fuji and recognise it, and noise worlds still work.
+**The map camera**
+
+| Action | Mouse | Keyboard |
+|---|---|---|
+| Move across the map | Left drag | WASD |
+| Rotate and tilt | Right drag | Q / E, R / F |
+| Zoom | Wheel | + / - |
+| Reset the view | | Home |
+| Switch to the fly camera, for debugging | | Tab |
+
+- [ ] A camera that orbits a point on the ground
+- [ ] Limit zoom and tilt, and keep that point on the map
+- [ ] Zoom towards the mouse pointer
+- [ ] Move faster when zoomed out
+- [ ] Ease into every movement, so it glides
+
+**Done when:** you can glide around Fuji and recognise it, you can't get lost or go underground, and noise worlds still work.
 
 <details><summary>Hints</summary>
 
 - At 30 m per voxel, gentle land turns into wide flat steps. Try 1.5× to 3× vertical exaggeration.
 - Exaggerate when building chunks, not in the file, so the slider doesn't need a re-import.
-- The whole map may fit in view at once. If it's slow, do greedy meshing first, then Quest 13.
+- Store the target point, distance, yaw and tilt, and work out the camera position from those. Never store the position itself.
+- Multiply the distance when zooming instead of adding to it, or it feels too slow far out and too fast up close.
+- `R` already reloads shaders, so move one of them.
+- If it's slow, measure first. Then greedy meshing, then Quest 13.
 </details>
 
 ### Quest 23: True colours
 *New: land cover data, palettes.*
 
 - [ ] Import land cover at the same grid as the heights
-- [ ] Map its 11 classes (trees, grassland, snow, water and so on) to voxel materials
+- [ ] Map the natural classes (trees, grassland, bare ground, snow, water and so on) to voxel materials
+- [ ] Replace built-up areas and cropland with the natural land around them
 - [ ] Move materials out of the `enum` and into a palette that each place can change
-- [ ] Vary the colour slightly per block, so large areas don't look flat
-- [ ] Flat, distinct water for sea and lakes
+- [ ] Mottle the colours with slope, noise and a small shift per block
+- [ ] Scatter lone dark blocks as rocks and shrubs, more on rough ground
+- [ ] Flat, nearly black water with a soft pale shoreline
 
-**Decide together:** natural colours, or one shared palette that ties every place together?
+**Decide together:** how close to stay to the references' sand, rust and olive when a place is really green or white.
 
-**Done when:** forest, snowline and lakes are where they should be, checked against a real map.
+**Done when:** vegetation, snow and water are where they should be, and no area looks like one flat colour.
+
+<details><summary>Hints</summary>
+
+- Work out the per-block colour shift in the fragment shader, from the block's position. Storing it in vertices would stop greedy meshing from merging faces.
+- Work out distance to the shore in the importer, and save it with the map.
+- If land cover looks too plain, satellite imagery is the next step up. Check its licence first.
+</details>
 
 ### Quest 24: The showpiece
-*New: presentation. This is where it gets its identity.*
+*New: presentation. This is where it becomes the target look.*
 
-- [ ] An orbit camera: rotate, tilt and zoom around the map
-- [ ] Clean cut-away sides, with visible layers of earth and rock
-- [ ] Block edges and ambient occlusion that read well from a distance
-- [ ] Sun, soft shadows and a backdrop (borrow from Quests 14 and 15)
+- [ ] Thin dark gaps around every block, fading out with distance
+- [ ] Ambient occlusion where blocks meet
+- [ ] One warm, low sun with dark shaded sides, then shadows (Quest 15)
+- [ ] Black background and a vignette
+- [ ] Ragged map edges, where blocks thin out into the dark
+- [ ] Anti-aliasing
 - [ ] An animated build-up, with blocks rising into place
-- [ ] Optional: contour lines and a scanner sweep, as a nod to *Death Stranding*
+- [ ] Optional: contour lines, or a scanner sweep
 
-**Done when:** you'd happily use a screenshot as your wallpaper.
+**Done when:** your screenshot next to `pics/ds2-sandy.png` looks like it belongs to the same family.
+
+<details><summary>Hints</summary>
+
+- For the gaps, `fract()` of the position tells you how close a pixel is to the edge of its block. It also works on merged faces.
+- Thousands of thin lines far away turn into shimmering patterns. You can see some in the references. Use `fwidth()` to fade the gaps out as blocks get small on screen. The furthest zoom limit helps too.
+- Change one thing at a time and compare with the reference at the same camera angle.
+</details>
 
 ### Quest 25: Seven continents
 *New: content pipeline, menus.*
@@ -476,12 +545,12 @@ Free global elevation data has one sample about every 30 metres.
 
 - [ ] Bake the Shire from an existing fan-made Middle-earth elevation model
 - [ ] Smooth it and add detail, since the Shire is gentle and the source is coarse
-- [ ] Hand-place the landmarks: Hobbiton, the Hill, the Party Tree, the Water, Bywater
+- [ ] Shape the natural landmarks by hand: the Hill, the Water, Bywater Pool, the Party Tree, Woody End
 - [ ] A way to build a place from a painted heightmap and material map, for worlds with no data
 
 **Decide together:** how faithful to be to the book's maps, and whether landmarks are sculpted in the engine (Quest 18) or painted in an image editor.
 
-**Done when:** someone who knows the books recognises it without a label.
+**Done when:** someone who knows the books recognises it without a label, and without any hobbit-holes.
 
 <details><summary>Hints</summary>
 
@@ -523,7 +592,8 @@ Middle-earth names and places also belong to their rights holders. A personal pr
 |---|---|
 | The format keeps changing and breaks both halves | Agree on it in Quest 21, give it a version number, and test both sides |
 | Real terrain looks dull at this scale | Vertical exaggeration, palette and lighting. Try them on Fuji before adding places |
-| Whole maps are too slow to draw | Measure in Quest 22, then greedy meshing, then Quest 13 |
+| Whole maps are too slow to draw | Measure in Quest 22, then greedy meshing, tighter zoom limits, then Quest 13 |
+| Block gaps shimmer when zoomed out | Fade them with distance, add anti-aliasing, limit the furthest zoom |
 | Too many places, none finished | Take Fuji all the way through Quest 24 before starting a second place |
 
 ---
