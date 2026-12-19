@@ -9,7 +9,7 @@ int main(int, char*[])
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
     {
         std::cerr << "SDL error in init-ing vss: " << SDL_GetError() << std::endl;
-        return 1;
+        exit(1);
     }
 
     // Request OpenGL 4.1 Core
